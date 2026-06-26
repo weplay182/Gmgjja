@@ -1,0 +1,1516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gemgala Web Simulation</title>
+    <script src="https://cdn.jsdelivr.net/npm/lucide-static@0.344.0/js/lucide.min.js"></script>
+    <style>
+        :root {
+            --primary-green: #0cb685;
+            --dark-green: #075c43;
+            --bg-gradient: linear-gradient(180deg, #d2fbf0 0%, #ffffff 100%);
+            --app-bg-solid: #0cb685;
+            --dark-bg: #097255;
+            --text-dark: #222222;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            user-select: none;
+        }
+
+        body {
+            background-color: #333;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        /* Mobile Device Container */
+        .phone-container {
+            width: 412px;
+            height: 892px;
+            background: #fff;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            border-radius: 36px;
+            border: 8px solid #222;
+        }
+
+        /* Status Bar Simulation */
+        .status-bar {
+            height: 35px;
+            background: transparent;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 20px;
+            font-size: 13px;
+            font-weight: 600;
+            color: #333;
+            z-index: 100;
+            position: absolute;
+            top: 0;
+            width: 100%;
+        }
+        .status-bar.light-text { color: #fff; }
+        .status-icons { display: flex; gap: 6px; align-items: center; }
+
+        /* Navigation Bar Simulation (Bottom Hardware style) */
+        .hardware-nav {
+            height: 40px;
+            background: #fff;
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            width: 100%;
+            position: absolute;
+            bottom: 0;
+            z-index: 100;
+            border-top: 1px solid #eee;
+        }
+        .hardware-nav.dark-mode { background: #075c43; border-top: none; }
+        .hw-btn { width: 18px; height: 18px; border: 2px solid #888; border-radius: 4px; cursor: pointer; }
+        .hw-btn.circle { border-radius: 50%; width: 20px; height: 20px; }
+        .hw-btn.back { border: none; width: 0; height: 0; border-top: 10px solid transparent; border-bottom: 10px solid transparent; border-right: 14px solid #888; border-radius: 0; }
+        .hardware-nav.dark-mode .hw-btn { border-color: #44a58b; }
+        .hardware-nav.dark-mode .hw-btn.back { border-right-color: #44a58b; border-top-color: transparent; border-bottom-color: transparent; }
+
+        /* Screen Wrapper */
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            padding-top: 35px;
+            padding-bottom: 90px;
+            display: none;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+        .screen.active { display: flex; }
+
+        /* Global App Diamond/Argyle Pattern Background */
+        .pattern-bg {
+            background-color: var(--app-bg-solid);
+            background-image: linear-gradient(45deg, var(--dark-bg) 25%, transparent 25%, transparent 75%, var(--dark-bg) 75%), 
+                              linear-gradient(45deg, var(--dark-bg) 25%, transparent 25%, transparent 75%, var(--dark-bg) 75%);
+            background-size: 60px 60px;
+            background-position: 0 0, 30px 30px;
+        }
+
+        /* App Main Bottom Tabs Navigator */
+        .app-nav-bar {
+            position: absolute;
+            bottom: 40px;
+            width: 100%;
+            height: 55px;
+            background: rgba(8, 93, 68, 0.95);
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            z-index: 90;
+            padding: 0 10px;
+        }
+        .nav-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            position: relative;
+            width: 50px;
+            height: 50px;
+        }
+        .nav-item img, .nav-item .nav-icon-sim {
+            width: 28px;
+            height: 28px;
+            transition: all 0.2s;
+        }
+        .nav-item.active .nav-icon-sim {
+            transform: scale(1.15);
+            filter: drop-shadow(0 0 8px rgba(255,255,0,0.8));
+        }
+
+        /* Toast Notifications */
+        .toast-banner {
+            position: absolute;
+            top: 45px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-100px);
+            background: linear-gradient(90deg, #ff416c, #ff4b2b);
+            color: #fff;
+            padding: 10px 20px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: bold;
+            z-index: 1000;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            white-space: nowrap;
+        }
+        .toast-banner.show { transform: translateX(-50%) translateY(0); }
+
+        /* Global Header Balances Component */
+        .header-wallet-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 15px;
+            width: 100%;
+            position: absolute;
+            top: 35px;
+            z-index: 80;
+        }
+        .wallet-left { display: flex; gap: 8px; }
+        .wallet-badge {
+            background: rgba(0,0,0,0.3);
+            border-radius: 15px;
+            padding: 4px 10px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            color: #fff;
+            font-size: 12px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .wallet-badge.gems { border: 1px solid #4ade80; }
+        .wallet-icon { width: 16px; height: 16px; border-radius: 50%; }
+        .wallet-icon.coin { background: #facc15; box-shadow: inset 0 0 3px #000; }
+        .wallet-icon.gem { background: #22d3ee; transform: rotate(45deg); }
+        .wallet-right { display: flex; gap: 10px; color: #fff; }
+
+        /* Banner Shared Asset */
+        .promo-banner {
+            background: linear-gradient(90deg, #bbf7d0 0%, #86efac 100%);
+            margin: 60px 15px 15px 15px;
+            border-radius: 14px;
+            padding: 15px;
+            text-align: center;
+            color: #14532d;
+            font-weight: bold;
+            box-shadow: 0 3px 6px rgba(0,0,0,0.1);
+            position: relative;
+        }
+        .promo-banner h4 { font-size: 18px; margin-bottom: 4px; color: #047857;}
+        .promo-banner p { font-size: 12px; font-weight: 500; }
+        .dots-container { display: flex; justify-content: flex-end; gap: 4px; margin-top: 5px; }
+        .dot { width: 6px; height: 6px; background: rgba(0,0,0,0.2); border-radius: 50%; }
+        .dot.active { background: #047857; width: 12px; border-radius: 3px; }
+
+        /* ================= PAGE 1: LOGIN ================= */
+        #page-login { background: var(--bg-gradient); padding: 40px 20px; justify-content: space-between; }
+        .faq-btn { align-self: flex-end; color: var(--primary-green); font-weight: bold; display: flex; align-items: center; gap: 2px; font-size: 14px;}
+        .logo-box { display: flex; flex-direction: column; align-items: center; margin-top: 60px; }
+        .logo-icon { width: 110px; height: 110px; background: #0cb685; border-radius: 28px; display: flex; justify-content: center; align-items: center; box-shadow: 0 8px 20px rgba(12,182,133,0.3); font-size: 50px;}
+        .logo-box h2 { margin-top: 15px; font-size: 28px; color: #2c3e50; font-weight: 800; letter-spacing: 0.5px;}
+        .login-actions { display: flex; flex-direction: column; align-items: center; width: 100%; gap: 25px; margin-bottom: 20px;}
+        .start-btn { width: 90%; height: 52px; background: var(--primary-green); color: white; border: none; border-radius: 26px; font-size: 18px; font-weight: bold; display: flex; align-items: center; justify-content: center; gap: 10px; cursor: pointer; box-shadow: 0 6px 15px rgba(12,182,133,0.4); }
+        .alt-login { display: flex; gap: 25px; position: relative; margin-top: 10px; }
+        .alt-icon { width: 50px; height: 50px; border-radius: 50%; display: flex; justify-content: center; align-items: center; background: white; box-shadow: 0 4px 10px rgba(0,0,0,0.1); cursor: pointer; font-size: 22px; font-weight: bold;}
+        .alt-icon.google { color: #ea4335; border: 1px solid #eee;}
+        .alt-icon.email { background: #3b82f6; color: white; }
+        .alt-icon.device { background: #f97316; color: white; }
+        .login-badge { position: absolute; top: -16px; left: -10px; background: #facc15; color: #78350f; font-size: 10px; font-weight: bold; padding: 3px 8px; border-radius: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.2); white-space: nowrap;}
+        .agreement-box { display: flex; align-items: center; gap: 8px; font-size: 11px; color: #666; }
+        .agreement-box input { accent-color: var(--primary-green); width: 15px; height: 15px;}
+        .agreement-box a { color: var(--primary-green); text-decoration: none; font-weight: 600;}
+
+        /* ================= PAGE 2: GAME GRID ================= */
+        #page-game { background: #085e46; padding-top: 85px;}
+        .score-display { text-align: center; font-size: 48px; color: white; font-weight: 800; margin: 20px 0 10px 0; font-family: monospace; }
+        .grid-container { background: #054030; border: 6px solid #0b6b51; border-radius: 18px; margin: 0 20px; padding: 8px; display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; aspect-ratio: 1; box-shadow: inset 0 4px 10px rgba(0,0,0,0.4); }
+        .grid-cell { background: #074f3b; border-radius: 4px; border: 1px solid rgba(255,255,255,0.03); }
+
+        /* ================= PAGE 3: PARTY LIST ================= */
+        #page-party { background: var(--primary-green); padding-top: 85px; }
+        .party-tabs { display: flex; gap: 20px; padding: 10px 20px; color: #a3f3dd; font-size: 16px; font-weight: bold; }
+        .party-tab.active { color: white; border-bottom: 3px solid white; padding-bottom: 2px; }
+        .filter-strip { display: flex; gap: 10px; padding: 5px 20px; }
+        .filter-pill { background: #097558; color: white; padding: 6px 14px; border-radius: 15px; font-size: 12px; font-weight: bold; display: flex; align-items: center; gap: 4px; }
+        .circle-menu-row { display: flex; gap: 12px; overflow-x: auto; padding: 15px 20px; scrollbar-width: none; }
+        .circle-menu-item { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; color: white; font-weight: 600; flex-shrink: 0; }
+        .circle-icon { width: 48px; height: 48px; border-radius: 50%; background: #fff; display: flex; justify-content: center; align-items: center; font-size: 20px; box-shadow: 0 4px 8px rgba(0,0,0,0.15); }
+        .room-section-header { display: flex; justify-content: space-between; padding: 10px 20px 5px; color: white; font-weight: bold; font-size: 14px; align-items: center; margin-top: 5px; }
+        .room-section-header span.more { font-size: 12px; opacity: 0.8; font-weight: normal; }
+        .room-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 0 20px 15px; }
+        .room-card { background: #0a6950; border-radius: 12px; overflow: hidden; position: relative; aspect-ratio: 1; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.15); border: 1px solid rgba(255,255,255,0.1); }
+        .room-bg-sim { width: 100%; height: 100%; background-size: cover; background-position: center; filter: brightness(0.9); }
+        .room-overlay-info { position: absolute; bottom: 0; width: 100%; padding: 8px; background: linear-gradient(0deg, rgba(0,0,0,0.8) 0%, transparent 100%); color: white; }
+        .room-title { font-size: 12px; font-weight: bold; margin-bottom: 2px; display: flex; align-items: center; gap: 4px; }
+        .room-counter { position: absolute; top: 6px; right: 6px; background: rgba(0,0,0,0.4); padding: 2px 6px; border-radius: 8px; font-size: 10px; color: white; display: flex; align-items: center; gap: 3px; }
+        .floating-create-btn { position: absolute; bottom: 105px; left: 50%; transform: translateX(-50%); background: linear-gradient(180deg, #fcd34d 0%, #f59e0b 100%); color: #78350f; font-weight: 900; padding: 10px 24px; border-radius: 20px; font-size: 14px; box-shadow: 0 4px 15px rgba(0,0,0,0.3); border: 2px solid #fff; z-index: 85; display: flex; align-items: center; gap: 6px; cursor: pointer; }
+
+        /* ================= LIVE ROOM LAYOUTS (PAGE 4+) ================= */
+        .live-room { background: #111; position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 200; padding-top: 35px; display: none; flex-direction: column; }
+        .live-room.active { display: flex; }
+        .live-bg-photo { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(rgba(0,0,0,0.4), rgba(0,0,0,0.6)), url('https://images.unsplash.com/photo-1517457373958-b7bdd4587205?q=80&width=600') center/cover; z-index: 1; }
+        
+        /* Fireworks Simulation Overlays */
+        .fireworks-layer { position: absolute; top: 0; left: 0; width: 100%; height: 60%; pointer-events: none; z-index: 2; overflow: hidden; }
+        .fw-spark { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: #ff4500; animation: explode 1.5s infinite ease-out; opacity: 0; }
+        @keyframes explode {
+            0% { transform: scale(0) translate(0, 0); opacity: 1; }
+            50% { opacity: 1; }
+            100% { transform: scale(2.5) translate(var(--x, 40px), var(--y, -60px)); opacity: 0; filter: blur(1px); }
+        }
+
+        .live-contents { position: relative; z-index: 10; display: flex; flex-direction: column; height: 100%; justify-content: space-between; padding-bottom: 40px; }
+        .live-header { display: flex; justify-content: space-between; align-items: center; padding: 5px 12px; }
+        .live-profile-badge { background: rgba(0,0,0,0.5); padding: 4px 10px; border-radius: 20px; display: flex; align-items: center; gap: 8px; color: white; border: 1px solid rgba(255,255,255,0.2); }
+        .live-profile-pic { width: 32px; height: 32px; border-radius: 50%; background: #f43f5e; border: 1px solid #fff; }
+        .live-profile-text h5 { font-size: 13px; font-weight: bold; }
+        .live-profile-text p { font-size: 10px; opacity: 0.8; }
+        .live-head-right { display: flex; align-items: center; gap: 10px; color: white; }
+        .viewer-avatars { display: flex; -webkit-mask-image: linear-gradient(to left, transparent 0%, black 20px); }
+        .v-avatar { width: 22px; height: 22px; border-radius: 50%; border: 1px solid #fff; margin-left: -5px; background: #ccc; }
+        .live-room-ticker { background: rgba(0,0,0,0.3); padding: 4px 12px; border-radius: 12px; color: white; font-size: 11px; font-weight: 600; align-self: flex-start; margin-left: 12px; margin-top: 4px; display: flex; align-items: center; gap: 6px; }
+        
+        /* Seat Interface / Avatar Grids */
+        .seats-container { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px 5px; padding: 30px 15px; margin-top: 10px; }
+        .seat-box { display: flex; flex-direction: column; align-items: center; position: relative; }
+        .seat-avatar { width: 54px; height: 54px; border-radius: 50%; border: 2px dashed rgba(255,255,255,0.4); background: rgba(0,0,0,0.3); display: flex; justify-content: center; align-items: center; color: white; font-size: 18px; cursor: pointer; position: relative; }
+        .seat-avatar.occupied { border: 2px solid #fcd34d; background: #333; box-shadow: 0 0 10px #f59e0b; }
+        .seat-mic-icon { position: absolute; bottom: 0; right: 0; background: var(--primary-green); border-radius: 50%; width: 16px; height: 16px; display: flex; justify-content: center; align-items: center; font-size: 9px; border: 1px solid #000; }
+        .seat-name { font-size: 10px; color: white; font-weight: bold; margin-top: 4px; text-shadow: 1px 1px 2px #000; text-align: center; max-width: 70px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
+        .seat-gems-value { font-size: 9px; color: #4ade80; font-weight: bold; background: rgba(0,0,0,0.5); padding: 1px 4px; border-radius: 6px; margin-top: 1px; }
+
+        /* Large Dynamic Animation Canvas Placeholder overlay */
+        .big-animation-space { position: absolute; top: 120px; left: 50%; transform: translateX(-50%); width: 220px; height: 160px; pointer-events: none; z-index: 5; display: none; justify-content: center; align-items: center; flex-direction: column; }
+        .big-animation-space.show { display: flex; animation: floatAnim 3s infinite ease-in-out; }
+        @keyframes floatAnim { 0%, 100% { transform: translateX(-50%) translateY(0); } 50% { transform: translateX(-50%) translateY(-15px); } }
+        .big-car-graphic { font-size: 80px; filter: drop-shadow(0 10px 15px rgba(0,0,0,0.5)); position: relative; }
+
+        /* Scrolling System Big Win Banner Broadcast */
+        .scrolling-marquee-container { position: absolute; top: 100px; width: 100%; height: 26px; background: rgba(234, 179, 8, 0.95); z-index: 15; display: none; align-items: center; overflow: hidden; border-y: 1px solid #fef08a; box-shadow: 0 4px 10px rgba(0,0,0,0.2); }
+        .scrolling-marquee-container.show { display: flex; }
+        .marquee-text { color: #78350f; font-size: 12px; font-weight: 800; white-space: nowrap; width: 100%; animation: marqueeRun 8s linear infinite; padding-left: 100%; }
+        @keyframes marqueeRun { 0% { transform: translate3d(0, 0, 0); } 100% { transform: translate3d(-150%, 0, 0); } }
+
+        /* Bottom Chat & Interactive Logs Layout */
+        .live-bottom-area { padding: 10px; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; margin-top: auto; }
+        .sys-warning-box { background: rgba(0,0,0,0.4); border-radius: 12px; padding: 10px; border-left: 4px solid var(--primary-green); font-size: 11px; color: #86efac; line-height: 1.4; max-height: 110px; overflow-y: auto; }
+        .chat-messages-container { display: flex; flex-direction: column; gap: 4px; max-height: 120px; overflow-y: auto; }
+        .chat-line { font-size: 12px; background: rgba(0,0,0,0.3); padding: 4px 10px; border-radius: 8px; color: white; width: fit-content; max-width: 90%; }
+        .chat-line span.name { color: #fcd34d; font-weight: bold; margin-right: 4px; }
+        .chat-line.system-join { border: 1px solid rgba(34,211,238,0.3); background: rgba(6,182,212,0.15); color: #91f1ff; font-weight: 600; font-size: 11px; }
+
+        /* Right Actions Widgets Column */
+        .right-widgets-stack { position: absolute; right: 10px; bottom: 180px; display: flex; flex-direction: column; gap: 10px; z-index: 12; }
+        .widget-item { width: 56px; height: 56px; background: rgba(0,0,0,0.5); border-radius: 50%; display: flex; flex-direction: column; justify-content: center; align-items: center; color: white; font-size: 10px; font-weight: bold; border: 1px solid rgba(255,255,255,0.1); cursor: pointer; position: relative;}
+        .widget-item.betting { background: #3b82f6; border-radius: 10px; width: 64px; height: 44px; border: 1px solid #93c5fd; }
+        .widget-item.jackpot { background: linear-gradient(135deg, #fbbf24, #d97706); border-radius: 8px; width: 68px; height: 50px; border: 1px solid #fef08a; color: #fff; text-shadow: 1px 1px 1px #000; }
+
+        /* Bottom Controls Row */
+        .live-footer-controls { display: flex; justify-content: space-between; align-items: center; padding: 0 5px; }
+        .live-input-box { background: rgba(0,0,0,0.4); border-radius: 20px; height: 38px; flex: 1; margin-right: 10px; display: flex; align-items: center; padding: 0 15px; color: #bbb; font-size: 13px; border: 1px solid rgba(255,255,255,0.1); }
+        .footer-action-icons-row { display: flex; gap: 10px; }
+        .round-action-btn { width: 38px; height: 38px; border-radius: 50%; background: rgba(255,255,255,0.2); display: flex; justify-content: center; align-items: center; color: white; cursor: pointer; font-size: 18px; }
+        .round-action-btn.gift { background: #ec4899; box-shadow: 0 0 10px #f43f5e; font-size: 16px;}
+        .round-action-btn.game-launcher { background: #f59e0b; font-size: 16px; }
+
+        /* ================= UNDERLAY SHEET 1: LUCKY RACE PANEL ================= */
+        .sliding-panel-overlay { position: absolute; bottom: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 250; display: none; justify-content: flex-end; flex-direction: column; }
+        .sliding-panel-overlay.active { display: flex; }
+        .race-panel-body { background: #072a6b; border-radius: 24px 24px 0 0; color: white; display: flex; flex-direction: column; padding-bottom: 40px; border-top: 3px solid #1d4ed8; }
+        .race-header-logo { background: #1e3a8a; padding: 12px; text-align: center; font-weight: 900; font-size: 20px; font-style: italic; letter-spacing: 1px; color: #fcd34d; border-bottom: 2px solid #2563eb; position: relative; display: flex; justify-content: center; align-items: center; gap: 5px; }
+        .race-panel-close { position: absolute; right: 15px; top: 12px; font-size: 18px; cursor: pointer; color: #fff; opacity: 0.7; }
+        .race-stats-strip { background: #0c2352; display: flex; justify-content: space-around; padding: 8px; font-size: 12px; font-weight: bold; border-bottom: 1px solid #1e3a8a; }
+        .race-track-indicator { background: #111e38; padding: 10px; display: flex; align-items: center; gap: 10px; font-size: 12px; font-weight: bold; }
+        .track-tag { background: #b45309; padding: 3px 8px; border-radius: 4px; color: #fef08a; }
+        .track-visual-road { flex: 1; height: 16px; background: #334155; border-radius: 8px; border-dash: 4px linear; position: relative; overflow: hidden; display: flex; align-items: center; padding: 0 5px; border: 1px dashed #64748b;}
+        .road-car-marker { width: 12px; height: 12px; background: #ef4444; border-radius: 2px; position: absolute; left: 10px; transition: left 0.5s; }
+        
+        .race-betting-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 12px; }
+        .bet-card { background: #0f3685; border: 2px solid #1d4ed8; border-radius: 14px; padding: 10px; text-align: center; position: relative; cursor: pointer; display: flex; flex-direction: column; align-items: center;}
+        .bet-card.selected { border-color: #facc15; background: #1342a3; box-shadow: 0 0 10px rgba(250,204,21,0.4); }
+        .bet-multiplier-badge { position: absolute; top: 6px; left: 6px; background: #6b21a8; font-size: 9px; padding: 2px 5px; border-radius: 4px; font-weight: bold; }
+        .bet-vehicle-graphic { font-size: 32px; margin: 8px 0; }
+        .bet-vehicle-title { font-size: 12px; font-weight: bold; margin-bottom: 2px; }
+        .bet-pool-amount { font-size: 10px; opacity: 0.7; margin-bottom: 8px; }
+        .bet-user-status { background: #1e40af; width: 100%; border-radius: 8px; padding: 4px; font-size: 11px; font-weight: bold; color: #93c5fd; }
+        
+        .race-footer-controls { display: flex; justify-content: space-between; align-items: center; padding: 10px 15px; background: #0c2352; }
+        .bet-stepper { display: flex; align-items: center; background: #132f6c; border-radius: 10px; padding: 2px; border: 1px solid #1e3a8a; }
+        .stepper-btn { width: 34px; height: 34px; background: #1e40af; border: none; color: white; font-size: 20px; font-weight: bold; border-radius: 8px; cursor: pointer; }
+        .stepper-value { width: 70px; text-align: center; font-size: 14px; font-weight: bold; color: #facc15; }
+        .race-play-btn { background: linear-gradient(180deg, #fbbf24 0%, #d97706 100%); color: #78350f; font-weight: 900; font-size: 16px; border: none; padding: 10px 32px; border-radius: 10px; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.3); }
+
+        /* ================= UNDERLAY SHEET 2: GIFTS SHEET ================= */
+        .gift-panel-body { background: #0b2b21; border-radius: 24px 24px 0 0; color: white; display: flex; flex-direction: column; padding-bottom: 40px; max-height: 70%; }
+        .gift-banner-promo { background: #064e3b; padding: 8px 15px; font-size: 11px; font-weight: bold; color: #a7f3d0; display: flex; justify-content: space-between; align-items: center; border-radius: 24px 24px 0 0; }
+        .gift-targets-row { display: flex; align-items: center; gap: 8px; padding: 10px 15px; border-bottom: 1px solid #064e3b; overflow-x: auto; }
+        .target-avatar-wrapper { width: 32px; height: 32px; border-radius: 50%; border: 2px solid transparent; background: #444; position: relative; cursor: pointer; flex-shrink: 0; }
+        .target-avatar-wrapper.active { border-color: var(--primary-green); }
+        .gift-tabs-strip { display: flex; justify-content: space-between; align-items: center; padding: 10px 15px; }
+        .gift-categories { display: flex; gap: 15px; font-size: 13px; font-weight: bold; color: #6ee7b7; overflow-x: auto; scrollbar-width: none; }
+        .gift-cat-item { cursor: pointer; padding-bottom: 2px; }
+        .gift-cat-item.active { color: white; border-bottom: 2px solid var(--primary-green); }
+        
+        .gifts-grid-view { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 10px; max-height: 220px; overflow-y: auto; }
+        .gift-card-item { background: #0f3f31; border: 2px solid transparent; border-radius: 12px; padding: 6px; text-align: center; cursor: pointer; position: relative; display: flex; flex-direction: column; align-items: center;}
+        .gift-card-item.selected { border-color: var(--primary-green); background: #134e3d; }
+        .gift-card-item .item-graphic { font-size: 28px; margin-bottom: 4px; }
+        .gift-card-item .item-title { font-size: 11px; font-weight: bold; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+        .gift-card-item .item-cost { font-size: 9px; opacity: 0.7; color: #facc15; }
+        .gift-card-item .vip-badge { position: absolute; top: 2px; right: 2px; background: #f59e0b; font-size: 7px; font-weight: bold; padding: 1px 3px; border-radius: 3px; color: #000; }
+        .gift-card-item .quantity-tag { position: absolute; top: 2px; left: 2px; background: var(--primary-green); font-size: 8px; font-weight: bold; padding: 1px 4px; border-radius: 4px; }
+
+        .gift-panel-footer { display: flex; justify-content: space-between; align-items: center; padding: 10px 15px; background: #064e3b; }
+        .quantity-selector-segment { display: flex; background: #0b2b21; border-radius: 10px; overflow: hidden; border: 1px solid #10b981; }
+        .q-seg-btn { padding: 8px 14px; font-size: 12px; font-weight: bold; border: none; background: transparent; color: white; cursor: pointer; }
+        .q-seg-btn.active { background: #10b981; }
+        .gift-send-action-btn { background: var(--primary-green); color: white; font-weight: bold; border: none; padding: 10px 30px; border-radius: 18px; cursor: pointer; font-size: 14px; box-shadow: 0 4px 10px rgba(0,0,0,0.2); }
+
+        /* ================= PAGE 9: MOMENTS FEED ================= */
+        #page-moments { background: #097255; padding-top: 85px; }
+        .moments-header-tabs { display: flex; gap: 20px; padding: 10px 20px; color: #a3f3dd; font-size: 16px; font-weight: bold; }
+        .moments-tab.active { color: white; border-bottom: 3px solid white; }
+        .feed-container { display: flex; flex-direction: column; padding: 10px 15px; gap: 12px; }
+        .feed-post-card { background: #0b6950; border-radius: 14px; padding: 15px; color: white; box-shadow: 0 3px 8px rgba(0,0,0,0.1); }
+        .post-header-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+        .post-user-info { display: flex; align-items: center; gap: 10px; }
+        .post-user-avatar { width: 38px; height: 38px; border-radius: 50%; background: #ccc; border: 1px solid #fff; }
+        .post-username-stack h6 { font-size: 13px; font-weight: bold; }
+        .badge-row-sim { display: flex; gap: 4px; font-size: 9px; margin-top: 2px; }
+        .badge-sim-item { background: rgba(0,0,0,0.2); padding: 1px 4px; border-radius: 4px; font-weight: bold; color: #facc15; }
+        .badge-sim-item.purple-lvl { background: #a855f7; color: white; }
+        .follow-post-btn { background: #facc15; color: #78350f; border-radius: 12px; width: 22px; height: 22px; display: flex; justify-content: center; align-items: center; font-weight: bold; font-size: 12px; }
+        .post-body-text { font-size: 13px; opacity: 0.9; margin-bottom: 10px; line-height: 1.4; }
+        .post-media-box { width: 60%; aspect-ratio: 0.8; background: #334155; border-radius: 8px; margin-bottom: 10px; overflow: hidden; background-size: cover; background-position: center; }
+        .post-footer-actions { display: flex; justify-content: space-between; font-size: 11px; opacity: 0.6; align-items: center; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 8px; }
+        .post-footer-left { display: flex; gap: 15px; }
+        .post-footer-icon-item { display: flex; align-items: center; gap: 4px; cursor: pointer; }
+        .floating-post-airplane-btn { position: absolute; bottom: 110px; right: 20px; width: 50px; height: 50px; background: #f97316; border-radius: 50%; display: flex; justify-content: center; align-items: center; color: white; font-size: 22px; box-shadow: 0 4px 12px rgba(0,0,0,0.3); z-index: 85; cursor: pointer;}
+
+        /* ================= PAGE 10: MESSAGES LIST ================= */
+        #page-messages { background: #097255; padding-top: 50px; }
+        .messages-top-bar { display: flex; justify-content: space-between; align-items: center; padding: 15px 20px; color: white; }
+        .messages-top-bar h3 { font-size: 20px; font-weight: bold; }
+        .messages-top-icons { display: flex; gap: 15px; color: #facc15; font-size: 18px; }
+        .chat-list-wrapper { display: flex; flex-direction: column; }
+        .chat-row-card { display: flex; align-items: center; padding: 12px 20px; gap: 15px; border-bottom: 1px solid rgba(255,255,255,0.03); cursor: pointer; color: white; }
+        .chat-avatar-circle { width: 46px; height: 46px; border-radius: 50%; background: #10b981; display: flex; justify-content: center; align-items: center; font-size: 20px; position: relative; flex-shrink: 0; }
+        .chat-row-details { flex: 1; display: flex; flex-direction: column; gap: 3px; }
+        .chat-row-meta { display: flex; justify-content: space-between; align-items: center; }
+        .chat-row-name { font-size: 14px; font-weight: bold; }
+        .chat-row-time { font-size: 11px; opacity: 0.5; }
+        .chat-row-preview { font-size: 12px; opacity: 0.7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px; }
+
+        /* ================= PAGE 11: PROFILE SCREEN ================= */
+        #page-profile { background: #097255; padding-top: 40px; }
+        .profile-card-header { display: flex; align-items: center; padding: 20px; gap: 15px; color: white; }
+        .profile-avatar-big { width: 68px; height: 68px; border-radius: 50%; background: white; border: 2px solid #fff; display: flex; justify-content: center; align-items: center; font-size: 40px; }
+        .profile-name-stack h4 { font-size: 18px; font-weight: 800; }
+        .profile-stats-counters-row { display: flex; justify-content: space-around; padding: 10px 0; color: white; text-align: center; border-bottom: 1px solid rgba(255,255,255,0.05); }
+        .stat-counter-box { display: flex; flex-direction: column; gap: 2px; }
+        .stat-counter-val { font-size: 16px; font-weight: bold; }
+        .stat-counter-lbl { font-size: 11px; opacity: 0.6; }
+        
+        .profile-wallet-dashboard { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 15px; }
+        .p-wallet-card { border-radius: 14px; padding: 15px; text-align: center; position: relative; border: 2px solid #facc15; background: linear-gradient(180deg, #fef08a 0%, #facc15 100%); color: #78350f; font-weight: bold; cursor: pointer; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+        .p-wallet-card.gems-card { border-color: #4ade80; background: linear-gradient(180deg, #ecfdf5 0%, #a7f3d0 100%); color: #065f46; }
+        .p-wallet-card .card-icon-sim { font-size: 24px; margin-bottom: 5px; }
+        .p-wallet-card .card-value { font-size: 18px; font-weight: 800; }
+        
+        .ticker-withdrew-bar { background: rgba(255,255,255,0.1); margin: 0 15px 15px; padding: 8px 12px; border-radius: 10px; color: white; font-size: 11px; display: flex; justify-content: space-between; align-items: center; }
+        .profile-menu-list { display: flex; flex-direction: column; background: rgba(0,0,0,0.15); margin: 0 15px; border-radius: 14px; overflow: hidden; }
+        .menu-row-item { display: flex; justify-content: space-between; align-items: center; padding: 14px 15px; color: white; font-size: 13px; font-weight: 600; border-bottom: 1px solid rgba(255,255,255,0.03); cursor: pointer; }
+        .menu-row-left { display: flex; align-items: center; gap: 10px; }
+        .menu-row-right { display: flex; align-items: center; gap: 6px; opacity: 0.6; font-size: 11px; }
+        .asset-warning-strip { background: #fef3c7; color: #b45309; padding: 10px 15px; font-size: 11px; font-weight: bold; margin-top: auto; display: flex; justify-content: space-between; align-items: center; cursor: pointer; margin-bottom: 5px;}
+
+        /* ================= PAGE 12: WALLET TOPUP OPTIONS ================= */
+        #page-wallet-details { background: #fef08a; padding-top: 35px; display: none; flex-direction: column; position: absolute; top:0; left:0; width:100%; height:100%; z-index: 300;}
+        #page-wallet-details.active { display: flex; }
+        .orange-wallet-header { background: linear-gradient(180deg, #f97316 0%, #ea580c 100%); padding: 25px 20px; color: white; text-align: center; position: relative; border-radius: 0 0 24px 24px; }
+        .back-nav-btn { position: absolute; left: 15px; top: 20px; font-size: 20px; cursor: pointer; }
+        .orange-wallet-header h2 { font-size: 32px; font-weight: 800; margin-top: 10px; font-family: monospace; }
+        .topup-main-trigger-btn { background: #f97316; color: white; text-align: center; padding: 14px; margin: 20px; border-radius: 24px; font-weight: bold; font-size: 16px; box-shadow: 0 4px 12px rgba(249,115,22,0.3); cursor: pointer; border: 2px solid white; }
+        .how-to-get-title { padding: 10px 20px; font-size: 13px; font-weight: bold; color: #78350f; opacity: 0.7; }
+        .white-tasks-wrapper { background: white; margin: 0 20px; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 10px rgba(0,0,0,0.05); }
+        .task-row-card { display: flex; justify-content: space-between; align-items: center; padding: 14px 15px; border-bottom: 1px solid #f3f4f6; cursor: pointer; }
+        .task-left-block { display: flex; align-items: center; gap: 12px; }
+        .task-thumbnail { width: 36px; height: 36px; background: #fef3c7; border-radius: 8px; display: flex; justify-content: center; align-items: center; font-size: 18px; }
+        .task-texts h6 { font-size: 13px; font-weight: bold; color: #111827; }
+        .task-texts p { font-size: 11px; color: #6b7280; margin-top: 1px; }
+
+        /* ================= PAGE 13: SHOP PACKAGES ================= */
+        #page-shop { background: #facc15; padding-top: 35px; display: none; flex-direction: column; position: absolute; top:0; left:0; width:100%; height:100%; z-index: 310;}
+        #page-shop.active { display: flex; }
+        .shop-header-row { display: flex; justify-content: space-between; align-items: center; padding: 15px 20px; color: #78350f; }
+        .shop-header-title { font-size: 18px; font-weight: 800; }
+        .shop-packages-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; padding: 15px; }
+        .shop-pack-card { background: white; border-radius: 16px; padding: 20px 10px; text-align: center; box-shadow: 0 4px 10px rgba(0,0,0,0.08); position: relative; cursor: pointer; display: flex; flex-direction: column; align-items: center; }
+        .shop-pack-ribbon { position: absolute; top: -6px; left: -6px; background: #ef4444; color: white; font-size: 9px; font-weight: bold; padding: 3px 8px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.15); }
+        .shop-pack-icon { font-size: 36px; margin-bottom: 8px; }
+        .shop-pack-qty { font-size: 20px; font-weight: 800; color: #b45309; }
+        .shop-pack-original-price { font-size: 11px; text-decoration: line-through; color: #9ca3af; margin-top: 2px; }
+        .shop-pack-price-tag { background: #fef3c7; border-top: 1px solid #fde68a; width: 100%; margin-top: 15px; padding: 8px; border-radius: 0 0 16px 16px; color: #b45309; font-weight: bold; font-size: 13px; margin-bottom: -20px; }
+        .purchase-not-effective-ticker { background: #ea580c; color: white; text-align: center; padding: 6px 15px; border-radius: 15px; font-size: 11px; font-weight: bold; margin: auto auto 20px auto; width: fit-content; box-shadow: 0 2px 6px rgba(0,0,0,0.2); cursor: pointer;}
+    </style>
+</head>
+<body>
+
+<div class="phone-container">
+    <!-- Top Hardware Status Bar Status -->
+    <div class="status-bar" id="app-status-bar">
+        <span id="live-clock">08:13 PM</span>
+        <div class="status-icons">
+            <i class="lucide-wifi" style="width:14px;height:14px;"></i>
+            <span style="font-size:10px;">4G</span>
+            <i class="lucide-battery" style="width:16px;height:16px;"></i>
+        </div>
+    </div>
+
+    <!-- Alert / Banner System Messages -->
+    <div class="toast-banner" id="global-toast">Purchase Successful!</div>
+
+    <!-- Global Header Balance Bar (Shared component for internal app screens) -->
+    <div class="header-wallet-bar" id="global-wallet-header" style="display: none;">
+        <div class="wallet-left">
+            <div class="wallet-badge" onclick="routeToWalletDetails()">
+                <div class="wallet-icon coin"></div>
+                <span class="user-coins-txt">20,020</span>
+            </div>
+            <div class="wallet-badge gems" onclick="setActiveTab(4)">
+                <div class="wallet-icon gem"></div>
+                <span class="user-gems-txt">1,500,000</span>
+            </div>
+        </div>
+        <div class="wallet-right" id="wallet-header-icons">
+            <i class="lucide-notepad-text" style="width:20px;height:20px;"></i>
+            <i class="lucide-settings" style="width:20px;height:20px;color:#facc15;"></i>
+        </div>
+    </div>
+
+    <!-- ================= PAGE 1: LOGIN ENTRY ================= -->
+    <div class="screen active" id="page-login">
+        <div class="faq-btn">FAQ <i class="lucide-chevron-right" style="width:16px;height:16px;"></i></div>
+        <div class="logo-box">
+            <div class="logo-icon">🐱</div>
+            <h2>Gemgala</h2>
+        </div>
+        <div class="login-actions">
+            <button class="start-btn" onclick="loginAndStart()"><span style="font-size:16px;">🐱</span> Start</button>
+            <div class="alt-login">
+                <span class="login-badge">Latest Login</span>
+                <div class="alt-icon google" onclick="loginAndStart()">G</div>
+                <div class="alt-icon email" onclick="loginAndStart()"><i class="lucide-mail" style="width:20px;height:20px;"></i></div>
+                <div class="alt-icon device" onclick="loginAndStart()"><i class="lucide-smartphone" style="width:20px;height:20px;"></i></div>
+            </div>
+            <div class="agreement-box">
+                <input type="checkbox" id="agree-chk" checked>
+                <label for="agree-chk">Agree to <a href="#">User Agreement</a> and <a href="#">Privacy Policy</a></label>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= PAGE 2: MAIN GAME COMPONENT ================= -->
+    <div class="screen pattern-bg" id="tab-game">
+        <div class="score-display">0</div>
+        <div class="grid-container" id="puzzle-grid-cells"></div>
+    </div>
+
+    <!-- ================= PAGE 3: PARTY SYSTEM ================= -->
+    <div class="screen" id="tab-party">
+        <div class="promo-banner">
+            <h4>Invite friends to play</h4>
+            <p>You will get $1 for every invite</p>
+            <div class="dots-container"><span class="dot active"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+        </div>
+        <div class="party-tabs">
+            <span>Follow</span>
+            <span class="party-tab active">Party</span>
+            <span>Chat</span>
+            <span>Top</span>
+        </div>
+        <div class="filter-strip">
+            <div class="filter-pill">💬 All <i class="lucide-chevron-down" style="width:12px;height:12px;"></i></div>
+            <div class="filter-pill">🌐 All <i class="lucide-chevron-down" style="width:12px;height:12px;"></i></div>
+        </div>
+        
+        <div class="circle-menu-row">
+            <div class="circle-menu-item"><div class="circle-icon" style="background:#4ade80; color:white;"><i class="lucide-grid" style="width:20px;height:20px;"></i></div><span>Menu</span></div>
+            <div class="circle-menu-item"><div class="circle-icon">🔢</div><span>Lucky No</span></div>
+            <div class="circle-menu-item"><div class="circle-icon">🏎️</div><span>Lucky Race</span></div>
+            <div class="circle-menu-item"><div class="circle-icon">🐱</div><span>Chatroom</span></div>
+            <div class="circle-menu-item"><div class="circle-icon">🏎️</div><span>Racing</span></div>
+            <div class="circle-menu-item"><div class="circle-icon">🧱</div><span>PK Blocks</span></div>
+        </div>
+
+        <div class="room-section-header"><span>Lucky Number</span><span class="more">More &gt;</span></div>
+        <div class="room-grid">
+            <div class="room-card" onclick="openLiveRoom('dangerous😎', 'Lucky Race')">
+                <div class="room-bg-sim" style="background-image:url('https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?q=80&width=200')"></div>
+                <div class="room-counter"><i class="lucide-users" style="width:10px;height:10px;"></i> 27</div>
+                <div class="room-overlay-info"><div class="room-title">SENIORITA 🇵🇭</div></div>
+            </div>
+            <div class="room-card" onclick="openLiveRoom('dangerous😎', 'Lucky Race')">
+                <div class="room-bg-sim" style="background-image:url('https://images.unsplash.com/photo-1566753323558-f4e0952af115?q=80&width=200')"></div>
+                <div class="room-counter"><i class="lucide-users" style="width:10px;height:10px;"></i> 14</div>
+                <div class="room-overlay-info"><div class="room-title">★彡[SAIRA]彡★ 🇵🇰</div></div>
+            </div>
+        </div>
+
+        <div class="room-section-header"><span>Lucky Race</span><span class="more">More &gt;</span></div>
+        <div class="room-grid">
+            <div class="room-card" onclick="openLiveRoom('dangerous😎', 'Lucky Race')">
+                <div class="room-bg-sim" style="background-image:url('https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&width=200')"></div>
+                <div class="room-counter"><i class="lucide-users" style="width:10px;height:10px;"></i> 18</div>
+                <div class="room-overlay-info"><div class="room-title">dangerous😎 🇦🇪</div></div>
+            </div>
+            <div class="room-card" onclick="openLiveRoom('dangerous😎', 'Lucky Race')">
+                <div class="room-bg-sim" style="background-image:url('https://images.unsplash.com/photo-1501196354995-cbb51c65aaea?q=80&width=200')"></div>
+                <div class="room-counter"><i class="lucide-users" style="width:10px;height:10px;"></i> 34</div>
+                <div class="room-overlay-info"><div class="room-title">Ranjha jatt😎 🇵🇰</div></div>
+            </div>
+        </div>
+
+        <div class="floating-create-btn" onclick="openLiveRoom('COINHACKER Room', 'My Space')">🎮 Create a Room</div>
+    </div>
+
+    <!-- ================= PAGE 9: MOMENTS MODULE ================= -->
+    <div class="screen" id="tab-moments">
+        <div class="promo-banner">
+            <h4>Invite friends to play</h4>
+            <p>You will get $1 for every invite</p>
+            <div class="dots-container"><span class="dot"></span><span class="dot"></span><span class="dot active"></span><span class="dot"></span><span class="dot"></span></div>
+        </div>
+        <div class="moments-header-tabs">
+            <span>Follow</span>
+            <span class="moments-tab active">Moments</span>
+            <span>Video</span>
+        </div>
+        <div class="feed-container">
+            <div class="feed-post-card">
+                <div class="post-header-row">
+                    <div class="post-user-info">
+                        <div class="post-user-avatar" style="background-image:url('https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&width=100'); background-size:cover;"></div>
+                        <div class="post-username-stack">
+                            <h6>User30040962</h6>
+                            <div class="badge-row-sim"><span style="color:#22c55e">🇵🇰</span> <span>♂ 32</span> <span class="badge-sim-item">LV0</span></div>
+                        </div>
+                    </div>
+                    <div class="follow-post-btn">+</div>
+                </div>
+                <div class="post-body-text">koi smjay is k bary mai smj nhi arha ya</div>
+                <div class="post-footer-actions">
+                    <span>20:29</span>
+                    <div class="post-footer-right">
+                        <div class="post-footer-icon-item"><i class="lucide-heart" style="width:14px;height:14px;"></i> 1</div>
+                        <div class="post-footer-icon-item"><i class="lucide-message-circle" style="width:14px;height:14px;"></i> 0</div>
+                        <div class="post-footer-icon-item"><i class="lucide-package" style="width:14px;height:14px;"></i> 0</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="feed-post-card">
+                <div class="post-header-row">
+                    <div class="post-user-info">
+                        <div class="post-user-avatar" style="background-image:url('https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?q=80&width=100'); background-size:cover;"></div>
+                        <div class="post-username-stack">
+                            <h6>User30049274</h6>
+                            <div class="badge-row-sim"><span style="color:#22c55e">🇵🇰</span> <span>♂ 19</span> <span class="badge-sim-item">LV0</span></div>
+                        </div>
+                    </div>
+                    <div class="follow-post-btn">+</div>
+                </div>
+                <div class="post-body-text">hi</div>
+                <div class="post-footer-actions">
+                    <span>20:29</span>
+                    <div class="post-footer-right">
+                        <div class="post-footer-icon-item"><i class="lucide-heart" style="width:14px;height:14px;"></i> 0</div>
+                        <div class="post-footer-icon-item"><i class="lucide-message-circle" style="width:14px;height:14px;"></i> 0</div>
+                        <div class="post-footer-icon-item"><i class="lucide-package" style="width:14px;height:14px;"></i> 0</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="feed-post-card">
+                <div class="post-header-row">
+                    <div class="post-user-info">
+                        <div class="post-user-avatar" style="background-image:url('https://images.unsplash.com/photo-1494790108377-be9c29b29330?q=80&width=100'); background-size:cover;"></div>
+                        <div class="post-username-stack">
+                            <h6>THEA_JNZE</h6>
+                            <div class="badge-row-sim"><span style="color:#22c55e">🇵🇭</span> <span>♀ 20</span> <span class="badge-sim-item purple-lvl">LV5</span></div>
+                        </div>
+                    </div>
+                    <div class="follow-post-btn">+</div>
+                </div>
+                <div class="post-media-box" style="background-image:url('https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?q=80&width=300')"></div>
+                <div class="post-footer-actions">
+                    <span>18:40</span>
+                    <div class="post-footer-right">
+                        <div class="post-footer-icon-item"><i class="lucide-heart" style="width:14px;height:14px;"></i> 42</div>
+                        <div class="post-footer-icon-item"><i class="lucide-message-circle" style="width:14px;height:14px;"></i> 7</div>
+                        <div class="post-footer-icon-item"><i class="lucide-package" style="width:14px;height:14px;"></i> 3</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="floating-post-airplane-btn"><i class="lucide-send" style="width:20px;height:20px;transform:rotate(-30deg);"></i></div>
+    </div>
+
+    <!-- ================= PAGE 10: MESSAGES FLOW ================= -->
+    <div class="screen" id="tab-messages">
+        <div class="messages-top-bar">
+            <h3>Messages</h3>
+            <div class="messages-top-icons">
+                <i class="lucide-users" style="width:20px;height:20px;"></i>
+                <i class="lucide-search" style="width:20px;height:20px;"></i>
+            </div>
+        </div>
+        <div class="chat-list-wrapper">
+            <div class="chat-row-card">
+                <div class="chat-avatar-circle" style="background:#6ee7b7;"><i class="lucide-bell" style="color:#065f46;width:22px;height:22px;"></i></div>
+                <div class="chat-row-details">
+                    <div class="chat-row-meta"><span class="chat-row-name">System Message</span><span class="chat-row-time">20:31</span></div>
+                    <div class="chat-row-preview">No Message</div>
+                </div>
+            </div>
+            <div class="chat-row-card">
+                <div class="chat-avatar-circle" style="background:#a7f3d0;"><i class="lucide-eye" style="color:#047857;width:22px;height:22px;"></i></div>
+                <div class="chat-row-details">
+                    <div class="chat-row-meta"><span class="chat-row-name">Stranger Messages</span><span class="chat-row-time">Tuesday</span></div>
+                    <div class="chat-row-preview">withdrawal service available 10$ 1400 bdt</div>
+                </div>
+            </div>
+            <div class="chat-row-card">
+                <div class="chat-avatar-circle" style="background-image:url('https://images.unsplash.com/photo-1500648767791-00dcc994a43e?q=80&width=100'); background-size:cover;"></div>
+                <div class="chat-row-details">
+                    <div class="chat-row-meta"><span class="chat-row-name">Cutesaif556</span><span class="chat-row-time">Tuesday</span></div>
+                    <div class="chat-row-preview">10$ 980 inr</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= PAGE 11: USER PROFILE ME ================= -->
+    <div class="screen" id="tab-profile">
+        <div class="profile-card-header">
+            <div class="profile-avatar-big">🐱</div>
+            <div class="profile-name-stack">
+                <h4>COINHACKER</h4>
+                <div class="badge-row-sim">
+                    <span style="color:#22c55e">🇵🇰 Pakistan</span> 
+                    <span>♀ 19</span> 
+                    <span class="badge-sim-item purple-lvl">LV5</span>
+                    <span class="badge-sim-item" style="background:#facc15;color:#000;">VIP</span>
+                </div>
+            </div>
+        </div>
+        <div class="profile-stats-counters-row">
+            <div class="stat-counter-box"><span class="stat-counter-val">0</span><span class="stat-counter-lbl">Friends</span></div>
+            <div class="stat-counter-box"><span class="stat-counter-val">1</span><span class="stat-counter-lbl">Following</span></div>
+            <div class="stat-counter-box"><span class="stat-counter-val">0</span><span class="stat-counter-lbl">Fans</span></div>
+            <div class="stat-counter-box"><span class="stat-counter-val">0</span><span class="stat-counter-lbl">Visitors</span></div>
+        </div>
+        
+        <div class="how-to-get-title" style="color:white; opacity:0.9; padding: 15px 15px 0 15px;">My Wallet</div>
+        <div class="profile-wallet-dashboard">
+            <div class="p-wallet-card gems-card" onclick="setActiveTab(4)">
+                <div class="card-icon-sim">💎</div>
+                <div class="card-value user-gems-txt">1,500,000</div>
+            </div>
+            <div class="p-wallet-card" onclick="routeToWalletDetails()">
+                <div class="card-icon-sim">🪙</div>
+                <div class="card-value user-coins-txt">20,020</div>
+            </div>
+        </div>
+
+        <div class="ticker-withdrew-bar">
+            <span style="display:flex; align-items:center; gap:5px;"><i class="lucide-volume2" style="width:14px;height:14px;"></i> Chatroom player withdrew $10.0</span>
+            <span style="opacity:0.6;">14 s ago</span>
+        </div>
+
+        <div class="profile-menu-list">
+            <div class="menu-row-item"><div class="menu-row-left">👤 Invite</div><div class="menu-row-right">10K 💎 / 👤 &gt;</div></div>
+            <div class="menu-row-item"><div class="menu-row-left">💼 Top Offers</div><div class="menu-row-right">&gt;</div></div>
+            <div class="menu-row-item"><div class="menu-row-left">📅 Sign-in PK</div><div class="menu-row-right">&gt;</div></div>
+            <div class="menu-row-item"><div class="menu-row-left">⭐ My Level</div><div class="menu-row-right"><span class="badge-sim-item purple-lvl">LV5</span> &gt;</div></div>
+        </div>
+
+        <div class="asset-warning-strip" onclick="showToast('Binding flow active')">
+            <span>⚠️ Please bind your account to avoid asset loss</span>
+            <span>&gt;</span>
+        </div>
+    </div>
+
+    <!-- ================= INTERACTIVE COMPONENT: LIVE ROOM PANEL (P4) ================= -->
+    <div class="live-room" id="live-room-view">
+        <div class="live-bg-photo"></div>
+        <div class="fireworks-layer" id="live-fireworks"></div>
+
+        <!-- Scrolling Big Win Announcement Alert -->
+        <div class="scrolling-marquee-container" id="bigwin-marquee">
+            <div class="marquee-text" id="marquee-dynamic-text">🎉 COINHACKER hit a 1000x BIG WIN on Lucky Crown! 808,000,000 coins generated! 🎉</div>
+        </div>
+
+        <!-- Float Floating Car animation scene -->
+        <div class="big-animation-space" id="car-animation-box">
+            <div class="big-car-graphic" id="car-animation-emoji">🏎️</div>
+            <span style="color:white; font-weight:900; font-size:16px; text-shadow:2px 2px 4px #000;" id="car-animation-label">Luxury Airship!</span>
+        </div>
+
+        <div class="live-contents">
+            <div class="live-header">
+                <div class="live-profile-badge">
+                    <div class="live-profile-pic"></div>
+                    <div class="live-profile-text"><h5 id="live-room-name">dangerous😎</h5><p id="live-room-sub">Lucky Race</p></div>
+                </div>
+                <div class="live-head-right">
+                    <div class="viewer-avatars">
+                        <div class="v-avatar"></div><div class="v-avatar"></div><div class="v-avatar"></div>
+                    </div>
+                    <span style="font-size:12px;font-weight:bold;" id="live-viewer-count">25</span>
+                    <i class="lucide-external-link" style="width:18px;height:18px;"></i>
+                    <i class="lucide-x" style="width:20px;height:20px;cursor:pointer;" onclick="closeLiveRoom()"></i>
+                </div>
+            </div>
+
+            <div class="live-room-ticker">
+                <span>📢 Welcome all ▾</span>
+                <span style="color:#22d3ee">💎 60,809</span>
+            </div>
+
+            <!-- 8 Seat Layout Grid -->
+            <div class="seats-container">
+                <div class="seat-box">
+                    <div class="seat-avatar occupied" style="background-image:url('https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&width=100'); background-size:cover;">
+                        <div class="seat-mic-icon"><i class="lucide-mic" style="width:8px;height:8px;"></i></div>
+                    </div>
+                    <div class="seat-name">dangerous😎</div>
+                    <div class="seat-gems-value">196 💎</div>
+                </div>
+                <div class="seat-box">
+                    <div class="seat-avatar occupied" style="background-image:url('https://images.unsplash.com/photo-1500648767791-00dcc994a43e?q=80&width=100'); background-size:cover;">
+                        <div class="seat-mic-icon"><i class="lucide-mic" style="width:8px;height:8px;"></i></div>
+                    </div>
+                    <div class="seat-name">Ranjha jatt😎</div>
+                    <div class="seat-gems-value">30,164 💎</div>
+                </div>
+                <div class="seat-box">
+                    <div class="seat-avatar occupied" style="background-image:url('https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&width=100'); background-size:cover;">
+                        <div class="seat-mic-icon"><i class="lucide-mic" style="width:8px;height:8px;"></i></div>
+                    </div>
+                    <div class="seat-name">_Mehra..♠</div>
+                    <div class="seat-gems-value">30,410 💎</div>
+                </div>
+                <div class="seat-box"><div class="seat-avatar"><span>+</span></div><div class="seat-name">Join</div></div>
+                <div class="seat-box"><div class="seat-avatar"><span>+</span></div><div class="seat-name">Join</div></div>
+                <div class="seat-box"><div class="seat-avatar"><span>+</span></div><div class="seat-name">Join</div></div>
+                <div class="seat-box"><div class="seat-avatar"><span>+</span></div><div class="seat-name">Join</div></div>
+                <div class="seat-box"><div class="seat-avatar"><span>+</span></div><div class="seat-name">Join</div></div>
+            </div>
+
+            <!-- Right Column Widgets Widgets -->
+            <div class="right-widgets-stack">
+                <div class="widget-item betting" onclick="toggleRacePanel(true)">
+                    <span style="font-size:10px;opacity:0.8;">Betting</span>
+                    <span id="race-timer-txt" style="font-weight:bold;color:#facc15;">34s</span>
+                </div>
+                <div class="widget-item jackpot">
+                    <span style="font-size:9px;font-weight:900;color:#fef08a;">BIG WIN</span>
+                    <span style="font-size:11px;font-weight:bold;">310.5M</span>
+                </div>
+            </div>
+
+            <!-- Live Room Chat Console Logs Layout -->
+            <div class="live-bottom-area">
+                <div class="sys-warning-box">
+                    Welcome to Gemgala Game Room! Warning: Pornography, vulgarity, violence, juveniles and other related situations are strictly prohibited. AI system reviews it 24 hours a day. Once violating the regulations, you will be punished severely!
+                </div>
+                <div class="chat-messages-container" id="live-chats-canvas">
+                    <div class="chat-line"><span class="name">dangerous😎:</span>@You Welcome to the party room</div>
+                    <div class="chat-line system-join">💎 LV1 hansi007 joined the room</div>
+                </div>
+                <div class="live-footer-controls">
+                    <div class="live-input-box">Enter something...</div>
+                    <div class="footer-action-icons-row">
+                        <div class="round-action-btn"><i class="lucide-message-square" style="width:16px;height:16px;"></i></div>
+                        <div class="round-action-btn game-launcher" onclick="toggleRacePanel(true)">🏎️</div>
+                        <div class="round-action-btn gift" onclick="toggleGiftPanel(true)">🎁</div>
+                        <div class="round-action-btn"><i class="lucide-layout-grid" style="width:16px;height:16px;"></i></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= SLIDING UNDERLAY PANEL: LUCKY RACE (P5) ================= -->
+    <div class="sliding-panel-overlay" id="race-panel-sheet">
+        <div class="race-panel-body">
+            <div class="race-header-logo">
+                🏁 RACE LUCKY 🏁
+                <div class="race-panel-close" onclick="toggleRacePanel(false)">✕</div>
+            </div>
+            <div class="race-stats-strip">
+                <span>👤 <span id="race-players-count">14</span></span>
+                <span>🪙 <span id="race-pool-txt">1,208.2K</span></span>
+                <span>⏱️ <span class="race-countdown-clock">34s</span></span>
+                <span style="color:#facc15">🪙 <span class="user-coins-txt">20,020</span> &gt;</span>
+            </div>
+            <div class="race-track-indicator">
+                <span class="track-tag" id="active-track-name">📈 Highway &gt;</span>
+                <div class="track-visual-road">
+                    <div class="road-car-marker" id="live-road-marker"></div>
+                </div>
+            </div>
+            <div class="race-betting-grid" id="race-cards-container">
+                <!-- Javascript will populate 3 random entries dynamically -->
+            </div>
+            <div class="race-footer-controls">
+                <div class="bet-stepper">
+                    <button class="stepper-btn" onclick="adjustBetValue(-1000)">-</button>
+                    <div class="stepper-value">🪙 <span id="current-wager-amount">0</span></div>
+                    <button class="stepper-btn" onclick="adjustBetValue(1000)">+</button>
+                </div>
+                <button class="race-play-btn" onclick="executeRaceWager()">Play</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= SLIDING UNDERLAY PANEL: GIFT SELECTION SHEET (P6+) ================= -->
+    <div class="sliding-panel-overlay" id="gift-panel-sheet">
+        <div class="gift-panel-body">
+            <div class="gift-banner-promo">
+                <span>✨ Lucky Gifts - Have a chance to win 1000x coins</span>
+                <span>&gt;</span>
+            </div>
+            <div class="gift-targets-row" id="gift-targets-slider">
+                <div class="target-avatar-wrapper active" onclick="selectGiftTarget(this, 'all')">
+                    <div style="font-size:11px; text-align:center; color:white; line-height:28px; font-weight:bold;">ALL</div>
+                </div>
+                <!-- Dynamic room avatars populate here -->
+            </div>
+            <div class="gift-tabs-strip">
+                <div class="gift-categories">
+                    <span class="gift-cat-item active" onclick="switchGiftCategory('popular')">Popular</span>
+                    <span class="gift-cat-item" onclick="switchGiftCategory('lucky')">Lucky</span>
+                    <span class="gift-cat-item" onclick="switchGiftCategory('luxury')">Luxury</span>
+                    <span class="gift-cat-item" onclick="switchGiftCategory('vip')">VIP</span>
+                    <span class="gift-cat-item">Store</span>
+                    <span class="gift-cat-item">Festival</span>
+                </div>
+                <span style="color:#facc15; font-size:12px; font-weight:bold;">🪙 <span class="user-coins-txt">20,020</span> &gt;</span>
+            </div>
+
+            <div class="gifts-grid-view" id="gifts-items-grid">
+                <!-- Programmatically generated items grid -->
+            </div>
+
+            <div class="gift-panel-footer">
+                <div class="quantity-selector-segment">
+                    <button class="q-seg-btn active" onclick="setGiftQuantity(1, this)">1</button>
+                    <button class="q-seg-btn" onclick="setGiftQuantity(17, this)">17</button>
+                    <button class="q-seg-btn" onclick="setGiftQuantity(37, this)">37</button>
+                    <button class="q-seg-btn" onclick="setGiftQuantity(77, this)">77</button>
+                </div>
+                <button class="gift-send-action-btn" onclick="executeSendGift()">Send</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= PAGE 12: COIN WALLET DETAILS ================= -->
+    <div class="screen" id="page-wallet-details">
+        <div class="orange-wallet-header">
+            <div class="back-nav-btn" onclick="closeWalletDetails()">←</div>
+            <i class="lucide-history" style="position:absolute; right:20px; top:20px; width:20px;height:20px; cursor:pointer;"></i>
+            <span style="font-size:14px; opacity:0.9;">Total Balance</span>
+            <h2 class="user-coins-txt">20,020</h2>
+        </div>
+        <div class="topup-main-trigger-btn" onclick="routeToShop()">Top-up</div>
+        <div class="how-to-get-title">How to get 🪙</div>
+        <div class="white-tasks-wrapper">
+            <div class="task-row-card" onclick="routeToShop()">
+                <div class="task-left-block">
+                    <div class="task-thumbnail">🏆</div>
+                    <div class="task-texts"><h6>Top Rank Daily</h6><p>Top Player Earn <span style="color:#ea580c">100M 🪙</span></p></div>
+                </div>
+                <i class="lucide-chevron-right" style="width:16px;height:16px;color:#ccc;"></i>
+            </div>
+            <div class="task-row-card" onclick="setActiveTab(0)">
+                <div class="task-left-block">
+                    <div class="task-thumbnail">🎮</div>
+                    <div class="task-texts"><h6>Play multiplayer games</h6><p>Win More Coins</p></div>
+                </div>
+                <i class="lucide-chevron-right" style="width:16px;height:16px;color:#ccc;"></i>
+            </div>
+            <div class="task-row-card" onclick="showToast('Loading Offers...')">
+                <div class="task-left-block">
+                    <div class="task-thumbnail">📋</div>
+                    <div class="task-texts"><h6>Top Offers</h6><p>Complete Offers to Earn Coins</p></div>
+                </div>
+                <i class="lucide-chevron-right" style="width:16px;height:16px;color:#ccc;"></i>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= PAGE 13: DIRECT SHOP IN-APP PACKAGES ================= -->
+    <div class="screen" id="page-shop">
+        <div class="shop-header-row">
+            <div class="back-nav-btn" style="position:static;" onclick="closeShop()">←</div>
+            <span class="shop-header-title">Coins Shop</span>
+            <div style="display:flex; gap:10px;">
+                <i class="lucide-headphones" style="width:20px;height:20px;"></i>
+                <i class="lucide-history" style="width:20px;height:20px;"></i>
+            </div>
+        </div>
+        <div style="padding:10px 20px; font-weight:bold; color:#78350f; font-size:16px;">
+            Coins <span class="user-coins-txt" style="color:#b45309">20,020</span> 🪙
+        </div>
+        <div class="shop-packages-grid">
+            <div class="shop-pack-card" onclick="purchaseCoinsPackage(455000)">
+                <div class="shop-pack-icon">🪙</div>
+                <div class="shop-pack-qty">455K</div>
+                <div class="shop-pack-price-tag">Rs 280</div>
+            </div>
+            <div class="shop-pack-card" onclick="purchaseCoinsPackage(1415000)">
+                <div class="shop-pack-ribbon">+3%</div>
+                <div class="shop-pack-icon">🪙🪙</div>
+                <div class="shop-pack-qty">1,415K</div>
+                <div class="shop-pack-original-price">1,365K</div>
+                <div class="shop-pack-price-tag">Rs 850</div>
+            </div>
+        </div>
+        <div class="purchase-not-effective-ticker" onclick="showToast('Synced up-to-date')">
+            🔄 Purchase not effective? Click to refresh
+        </div>
+    </div>
+
+    <!-- Master Global Navigation Tabs Panel -->
+    <div class="app-nav-bar" id="global-bottom-tabs" style="display: none;">
+        <div class="nav-item active" onclick="setActiveTab(0)"><div class="nav-icon-sim">🎮</div></div>
+        <div class="nav-item" onclick="setActiveTab(1)"><div class="nav-icon-sim">👥</div></div>
+        <div class="nav-item" onclick="setActiveTab(2)"><div class="nav-icon-sim">🌐</div></div>
+        <div class="nav-item" onclick="setActiveTab(3)"><div class="nav-icon-sim">💬</div></div>
+        <div class="nav-item" onclick="setActiveTab(4)"><div class="nav-icon-sim">🐱</div></div>
+    </div>
+
+    <!-- Bottom Hardware Navigation buttons emulation -->
+    <div class="hardware-nav" id="hw-nav-container">
+        <div class="hw-btn square" onclick="showToast('Task Overview')"></div>
+        <div class="hw-btn circle" onclick="resetToHome()"></div>
+        <div class="hw-btn back" onclick="handleHardwareBack()"></div>
+    </div>
+</div>
+
+<script>
+    /* Global Application Reactive State Core Matrix */
+    let appState = {
+        userCoins: 20020,
+        userGems: 1500000,
+        currentTab: 0,
+        currentWager: 0,
+        selectedGiftCategory: 'popular',
+        selectedGiftItem: null,
+        selectedGiftQuantity: 1,
+        selectedGiftTarget: 'all',
+        raceCountdown: 34,
+        activeRaceCards: [],
+        currentTrackIndex: 0
+    };
+
+    /* Static Configuration Repositories */
+    const TRACK_TYPES = ["Desert", "Highway", "Super Highway", "Pothole", "Dirt", "Bumpy"];
+    const VEHICLE_TYPES = ["SUV", "ATV", "ORV", "Monster Truck", "Stock Car", "Bike", "Super Car", "Sport Car"];
+    const VEHICLE_EMOJIS = { "SUV":"🚙", "ATV":"🚜", "ORV":"🛞", "Monster Truck":"🛻", "Stock Car":"🚗", "Bike":"🏍️", "Super Car":"🏎️", "Sport Car":"🏎️" };
+
+    const APP_GIFT_CATALOG = {
+        popular: [
+            { id: 'p1', name: 'Lucky Choc', cost: 17000, emoji: '🍫', type: 'lucky', qtyTag: 'x17' },
+            { id: 'p2', name: 'Lucky Mic', cost: 18000, emoji: '🎤', type: 'lucky' },
+            { id: 'p3', name: 'Super Gift', cost: 28000, emoji: '🏗️', type: 'lucky' },
+            { id: 'p4', name: 'Lucky GoldBar', cost: 28000, emoji: '🪙', type: 'lucky' },
+            { id: 'p5', name: 'Top One', cost: 4999000, emoji: '🔒', type: 'lucky' },
+            { id: 'p6', name: 'Big Win', cost: 58000, emoji: '🎰', type: 'lucky' },
+            { id: 'p7', name: 'Sparkler', cost: 57000, emoji: '🎇', type: 'lucky' },
+            { id: 'p8', name: 'Hand Heart', cost: 199000, emoji: '🫶', type: 'lucky' }
+        ],
+        lucky: [
+            { id: 'l1', name: 'Lucky Bottle', cost: 108000, emoji: '🍾', type: 'lucky' },
+            { id: 'l2', name: 'Lucky Cake', cost: 158000, emoji: '🎂', type: 'lucky' },
+            { id: 'l3', name: 'Lucky Car', cost: 208000, emoji: '🚗', type: 'lucky' },
+            { id: 'l4', name: 'Music Box', cost: 308000, emoji: '📻', type: 'lucky' },
+            { id: 'l5', name: 'Lucky Carousel', cost: 408000, emoji: '🎠', type: 'lucky' },
+            { id: 'l6', name: 'Lucky Love', cost: 608000, emoji: '💝', type: 'lucky' },
+            { id: 'l7', name: 'Lucky Clown', cost: 808000, emoji: '🤡', type: 'lucky' },
+            { id: 'l8', name: 'Lucky Crown', cost: 808000, emoji: '👑', type: 'lucky' }
+        ],
+        luxury: [
+            { id: 'lx1', name: 'Fireworks', cost: 3999000, emoji: '🎆', type: 'luxury' },
+            { id: 'lx2', name: 'Camel', cost: 4999000, emoji: '🐫', type: 'luxury' },
+            { id: 'lx3', name: 'Air Courtyard', cost: 4999000, emoji: '🏰', type: 'luxury' },
+            { id: 'lx4', name: 'Aurora Carriage', cost: 9999000, emoji: '🛒', type: 'luxury' },
+            { id: 'lx5', name: 'Ganesha', cost: 9999000, emoji: '🐘', type: 'luxury' },
+            { id: 'lx6', name: 'Luxury Airship', cost: 19990000, emoji: '🛸', type: 'luxury' },
+            { id: 'lx7', name: 'Gilded Isle', cost: 19990000, emoji: '🚢', type: 'luxury' },
+            { id: 'lx8', name: 'Pledge of Roses', cost: 29990000, emoji: '🌹', type: 'luxury' }
+        ],
+        vip: [
+            { id: 'v1', name: 'Treasure Box', cost: 9990000, emoji: '🧰', type: 'vip', vip: 'LV7' },
+            { id: 'v2', name: 'Imperial Crown', cost: 19990000, emoji: '👑', type: 'vip', vip: 'LV7' },
+            { id: 'v3', name: 'Treasure Chest', cost: 49990000, emoji: '🏴‍☠️', type: 'vip', vip: 'LV8' },
+            { id: 'v4', name: 'Ramadan Stars', cost: 79990000, emoji: '🌙', type: 'vip', vip: 'LV8' },
+            { id: 'v5', name: 'Glowing Cheetah', cost: 99990000, emoji: '🐆', type: 'vip', vip: 'LV9' },
+            { id: 'v6', name: 'Ocean Heart', cost: 199990000, emoji: '💙', type: 'vip', vip: 'LV9' },
+            { id: 'v7', name: 'Supreme Glory', cost: 499990000, emoji: '🏆', type: 'vip', vip: 'LV10' }
+        ]
+    };
+
+    /* Initializers & Engine Sync Systems */
+    window.addEventListener('DOMContentLoaded', () => {
+        updateDOMBalances();
+        generatePuzzleGridElements();
+        initiateSystemGameEngineLoop();
+        renderGiftsGridUI();
+        setInterval(updateClockString, 1000);
+    });
+
+    function updateClockString() {
+        const d = new Date();
+        let hrs = d.getHours();
+        const mins = String(d.getMinutes()).padStart(2, '0');
+        const ampm = hrs >= 12 ? 'PM' : 'AM';
+        hrs = hrs % 12 || 12;
+        document.getElementById('live-clock').innerText = `${String(hrs).padStart(2,'0')}:${mins} ${ampm}`;
+    }
+
+    function updateDOMBalances() {
+        document.querySelectorAll('.user-coins-txt').forEach(el => el.innerText = appState.userCoins.toLocaleString());
+        document.querySelectorAll('.user-gems-txt').forEach(el => el.innerText = appState.userGems.toLocaleString());
+    }
+
+    function generatePuzzleGridElements() {
+        const grid = document.getElementById('puzzle-grid-cells');
+        grid.innerHTML = '';
+        for (let i = 0; i < 64; i++) {
+            const cell = document.createElement('div');
+            cell.className = 'grid-cell';
+            grid.appendChild(cell);
+        }
+    }
+
+    function showToast(msg) {
+        const toast = document.getElementById('global-toast');
+        toast.innerText = msg;
+        toast.classList.add('show');
+        setTimeout(() => toast.classList.remove('show'), 2500);
+    }
+
+    /* Core Navigation Router Engine */
+    function setActiveTab(idx) {
+        appState.currentTab = idx;
+        const screens = ['tab-game', 'tab-party', 'tab-moments', 'tab-messages', 'tab-profile'];
+        
+        document.getElementById('page-login').classList.remove('active');
+        document.getElementById('global-wallet-header').style.display = 'flex';
+        document.getElementById('global-bottom-tabs').style.display = 'flex';
+
+        screens.forEach((id, sIdx) => {
+            document.getElementById(id).classList.toggle('active', sIdx === idx);
+        });
+
+        const navItems = document.querySelectorAll('.nav-item');
+        navItems.forEach((item, nIdx) => {
+            item.classList.toggle('active', nIdx === idx);
+        });
+
+        // Toggle context styling for system background bars
+        const statusBar = document.getElementById('app-status-bar');
+        const hwNav = document.getElementById('hw-nav-container');
+        if (idx === 0 || idx === 1 || idx === 2 || idx === 3 || idx === 4) {
+            statusBar.classList.add('light-text');
+            hwNav.classList.add('dark-mode');
+        } else {
+            statusBar.classList.remove('light-text');
+            hwNav.classList.remove('dark-mode');
+        }
+    }
+
+    function loginAndStart() {
+        setActiveTab(0);
+    }
+
+    function resetToHome() {
+        if(document.getElementById('page-login').classList.contains('active')) return;
+        closeLiveRoom();
+        closeShop();
+        closeWalletDetails();
+        setActiveTab(0);
+    }
+
+    function handleHardwareBack() {
+        if (document.getElementById('page-shop').classList.contains('active')) { closeShop(); return; }
+        if (document.getElementById('page-wallet-details').classList.contains('active')) { closeWalletDetails(); return; }
+        if (document.getElementById('live-room-view').classList.contains('active')) { closeLiveRoom(); return; }
+        if (!document.getElementById('page-login').classList.contains('active')) {
+            document.getElementById('global-wallet-header').style.display = 'none';
+            document.getElementById('global-bottom-tabs').style.display = 'none';
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById('page-login').classList.add('active');
+            document.getElementById('app-status-bar').classList.remove('light-text');
+            document.getElementById('hw-nav-container').classList.remove('dark-mode');
+        }
+    }
+
+    /* ================= LIVE STREAM ROOM MANAGEMENT OVERLAYS ================= */
+    function openLiveRoom(name, subtitle) {
+        document.getElementById('live-room-name').innerText = name;
+        document.getElementById('live-room-sub').innerText = subtitle;
+        document.getElementById('live-room-view').classList.add('active');
+        buildDynamicFireworksGrid();
+    }
+
+    function closeLiveRoom() {
+        document.getElementById('live-room-view').classList.remove('active');
+        toggleRacePanel(false);
+        toggleGiftPanel(false);
+    }
+
+    function buildDynamicFireworksGrid() {
+        const container = document.getElementById('live-fireworks');
+        container.innerHTML = '';
+        for (let i = 0; i < 6; i++) {
+            const spark = document.createElement('div');
+            spark.className = 'fw-spark';
+            spark.style.left = Math.random() * 80 + 10 + '%';
+            spark.style.top = Math.random() * 40 + 10 + '%';
+            spark.style.setProperty('--x', (Math.random() * 160 - 80) + 'px');
+            spark.style.setProperty('--y', (Math.random() * -120 - 40) + 'px');
+            spark.style.animationDelay = (Math.random() * 2) + 's';
+            container.appendChild(spark);
+        }
+    }
+
+    /* ================= LUCKY CAR RACING WIDGET SYSTEM GAME ENGINE ================= */
+    function toggleRacePanel(status) {
+        const overlay = document.getElementById('race-panel-sheet');
+        overlay.classList.toggle('active', status);
+        if (status) {
+            renderRaceWagerCards();
+        }
+    }
+
+    function initiateSystemGameEngineLoop() {
+        // Core background engine loops automatically every 30 seconds
+        generateNewRacingCycle();
+        setInterval(() => {
+            appState.raceCountdown--;
+            if (appState.raceCountdown <= 0) {
+                resolveActiveRacingWagerSimulation();
+                generateNewRacingCycle();
+                appState.raceCountdown = 30;
+            }
+            document.querySelectorAll('.race-countdown-clock').forEach(el => el.innerText = appState.raceCountdown + 's');
+            const timerTxt = document.getElementById('race-timer-txt');
+            if(timerTxt) timerTxt.innerText = appState.raceCountdown + 's';
+        }, 1000);
+    }
+
+    function generateNewRacingCycle() {
+        // Randomize the track environment
+        appState.currentTrackIndex = Math.floor(Math.random() * TRACK_TYPES.length);
+        const trackName = TRACK_TYPES[appState.currentTrackIndex];
+        const trackTag = document.getElementById('active-track-name');
+        if (trackTag) trackTag.innerText = `📈 ${trackName} >`;
+
+        // Animate road track graphic position indicator markers
+        const marker = document.getElementById('live-road-marker');
+        if (marker) marker.style.left = Math.random() * 70 + 10 + '%';
+
+        // Select three completely distinct vehicle options randomly
+        let pool = [...VEHICLE_TYPES];
+        appState.activeRaceCards = [];
+        for (let i = 0; i < 3; i++) {
+            const index = Math.floor(Math.random() * pool.length);
+            const type = pool.splice(index, 1)[0];
+            const m1 = (Math.random() * 18 + 1).toFixed(1);
+            const m2 = (Math.random() * 4 + 1).toFixed(1);
+            appState.activeRaceCards.push({
+                type: type,
+                emoji: VEHICLE_EMOJIS[type],
+                multiplier: `${m1}/${m2}`,
+                calcMult: parseFloat(m1),
+                pool: Math.floor(Math.random() * 800 + 50) + '.5K'
+            });
+        }
+        renderRaceWagerCards();
+    }
+
+    function renderRaceWagerCards() {
+        const container = document.getElementById('race-cards-container');
+        if (!container) return;
+        container.innerHTML = '';
+
+        appState.activeRaceCards.forEach((card, index) => {
+            const div = document.createElement('div');
+            div.className = `bet-card ${appState.selectedRaceCardIndex === index ? 'selected' : ''}`;
+            div.onclick = () => {
+                appState.selectedRaceCardIndex = index;
+                renderRaceWagerCards();
+            };
+            div.innerHTML = `
+                <div class="bet-multiplier-badge">${card.multiplier}</div>
+                <div class="bet-vehicle-graphic">${card.emoji}</div>
+                <div class="bet-vehicle-title">${card.type}</div>
+                <div class="bet-pool-amount">${card.pool} 🪙</div>
+                <div class="bet-user-status">${appState.selectedRaceCardIndex === index && appState.currentWager > 0 ? appState.currentWager : 0} 🪙</div>
+            `;
+            container.appendChild(div);
+        });
+    }
+
+    function adjustBetValue(amt) {
+        if(amt > 0 && appState.userCoins < amt) {
+            showToast('Insufficient Balance');
+            return;
+        }
+        if (amt < 0 && appState.currentWager + amt < 0) {
+            appState.currentWager = 0;
+        } else {
+            appState.currentWager += amt;
+        }
+        document.getElementById('current-wager-amount').innerText = appState.currentWager;
+        renderRaceWagerCards();
+    }
+
+    function executeRaceWager() {
+        if (appState.selectedRaceCardIndex === undefined || appState.selectedRaceCardIndex === null) {
+            showToast('Select a Vehicle Package');
+            return;
+        }
+        if (appState.currentWager <= 0) {
+            showToast('Increase Wager Coin Count');
+            return;
+        }
+        if (appState.userCoins < appState.currentWager) {
+            showToast('Insufficient Balance');
+            return;
+        }
+
+        appState.userCoins -= appState.currentWager;
+        updateDOMBalances();
+        showToast('Wager Placed Successfully');
+        toggleRacePanel(false);
+    }
+
+    function resolveActiveRacingWagerSimulation() {
+        if (appState.currentWager > 0 && appState.selectedRaceCardIndex !== undefined) {
+            // 40% probability roll of simulation success payout returns
+            const winRoll = Math.random() < 0.40;
+            const winningCard = appState.activeRaceCards[appState.selectedRaceCardIndex];
+            
+            if (winRoll && winningCard) {
+                const payoutEarnings = Math.floor(appState.currentWager * winningCard.calcMult);
+                appState.userCoins += payoutEarnings;
+                showToast(`Wager Won! +${payoutEarnings} Coins Added!`);
+                
+                // Print statement notification inside live room chat log stream
+                injectLiveChatLine('System', `🎉 COINHACKER just won ${payoutEarnings} coins on ${winningCard.type}!`);
+            } else {
+                showToast('Wager Round Closed');
+            }
+            appState.currentWager = 0;
+            const wagerInput = document.getElementById('current-wager-amount');
+            if(wagerInput) wagerInput.innerText = '0';
+        }
+    }
+
+    function injectLiveChatLine(user, msg, joinMode = false) {
+        const chatCanvas = document.getElementById('live-chats-canvas');
+        if (!chatCanvas) return;
+        const line = document.createElement('div');
+        if (joinMode) {
+            line.className = 'chat-line system-join';
+            line.innerText = msg;
+        } else {
+            line.className = 'chat-line';
+            line.innerHTML = `<span class="name">${user}:</span>${msg}`;
+        }
+        chatCanvas.appendChild(line);
+        chatCanvas.scrollTop = chatCanvas.scrollHeight;
+    }
+
+    /* ================= GIFT MATRIX MODALS AND CASHBACK PROCESSING LOGIC ================= */
+    function toggleGiftPanel(status) {
+        const p = document.getElementById('gift-panel-sheet');
+        p.classList.toggle('active', status);
+        if (status) {
+            renderGiftsGridUI();
+            populateGiftsTargetSlider();
+        }
+    }
+
+    function populateGiftsTargetSlider() {
+        const slider = document.getElementById('gift-targets-slider');
+        if(!slider) return;
+        // Keep ALL button static, remove additional entries
+        slider.innerHTML = `
+            <div class="target-avatar-wrapper active" onclick="selectGiftTarget(this, 'all')">
+                <div style="font-size:11px; text-align:center; color:white; line-height:28px; font-weight:bold;">ALL</div>
+            </div>
+            <div class="target-avatar-wrapper" onclick="selectGiftTarget(this, 'dangerous')">
+                <div style="font-size:9px; text-align:center; color:white; line-height:28px; font-weight:bold;">dang</div>
+            </div>
+            <div class="target-avatar-wrapper" onclick="selectGiftTarget(this, 'jatt')">
+                <div style="font-size:9px; text-align:center; color:white; line-height:28px; font-weight:bold;">jatt</div>
+            </div>
+        `;
+    }
+
+    function selectGiftTarget(element, target) {
+        document.querySelectorAll('#gift-targets-slider .target-avatar-wrapper').forEach(el => el.classList.remove('active'));
+        element.classList.add('active');
+        appState.selectedGiftTarget = target;
+    }
+
+    function switchGiftCategory(cat) {
+        appState.selectedGiftCategory = cat;
+        document.querySelectorAll('.gift-cat-item').forEach(el => {
+            el.classList.toggle('active', el.innerText.toLowerCase() === cat.toLowerCase());
+        });
+        renderGiftsGridUI();
+    }
+
+    function renderGiftsGridUI() {
+        const grid = document.getElementById('gifts-items-grid');
+        if (!grid) return;
+        grid.innerHTML = '';
+
+        const items = APP_GIFT_CATALOG[appState.selectedGiftCategory] || [];
+        items.forEach(item => {
+            const card = document.createElement('div');
+            card.className = `gift-card-item ${appState.selectedGiftItem && appState.selectedGiftItem.id === item.id ? 'selected' : ''}`;
+            card.onclick = () => {
+                appState.selectedGiftItem = item;
+                renderGiftsGridUI();
+            };
+
+            let badging = '';
+            if (item.qtyTag) badging += `<div class="quantity-tag">${item.qtyTag}</div>`;
+            if (item.vip) badging += `<div class="vip-badge">${item.vip}</div>`;
+
+            card.innerHTML = `
+                ${badging}
+                <div class="item-graphic">${item.emoji}</div>
+                <div class="item-title">${item.name}</div>
+                <div class="item-cost">${item.cost.toLocaleString()}</div>
+            `;
+            grid.appendChild(card);
+        });
+    }
+
+    function setGiftQuantity(qty, btn) {
+        appState.selectedGiftQuantity = qty;
+        document.querySelectorAll('.quantity-selector-segment .q-seg-btn').forEach(el => el.classList.remove('active'));
+        btn.classList.add('active');
+    }
+
+    function executeSendGift() {
+        if (!appState.selectedGiftItem) {
+            showToast('Select a Gift Item Asset');
+            return;
+        }
+
+        const billingTotal = appState.selectedGiftItem.cost * appState.selectedGiftQuantity;
+        if (appState.userCoins < billingTotal) {
+            showToast('Insufficient Balance');
+            return;
+        }
+
+        // Deduct transactional coin balance
+        appState.userCoins -= billingTotal;
+
+        // Apply programmatic cashback distributions matrix
+        if (appState.selectedGiftItem.type === 'lucky') {
+            // Lucky Gifts Section yield instant 1% Gems return distributions
+            const gemReward = Math.floor(billingTotal * 0.01);
+            appState.userGems += gemReward;
+            showToast(`Sent! Earned 1% Cashback: +${gemReward} Gems`);
+            
+            // 20% system chance distribution factor check to trigger scrolling Big Win alert text banner broadcasts
+            if (Math.random() < 0.20) {
+                triggerScrollingBigWinMarqueeBroadcast(appState.selectedGiftItem.name, 20);
+            }
+        } 
+        else if (appState.selectedGiftItem.type === 'luxury' || appState.selectedGiftItem.type === 'vip') {
+            // Luxury / VIP selections yield high 40% returns gems distributions
+            const gemReward = Math.floor(billingTotal * 0.40);
+            appState.userGems += gemReward;
+            showToast(`Sent! Earned 40% Recipient Rewards: +${gemReward} Gems`);
+            
+            // Trigger stylized animated full screen center canvas scene overlay rendering
+            executeLargeGraphicGiftAnimationOverlay(appState.selectedGiftItem.emoji, appState.selectedGiftItem.name);
+            
+            if (Math.random() < 0.35) {
+                triggerScrollingBigWinMarqueeBroadcast(appState.selectedGiftItem.name, 50);
+            }
+        }
+
+        updateDOMBalances();
+        injectLiveChatLine('COINHACKER', `Sent ${appState.selectedGiftQuantity}x ${appState.selectedGiftItem.name} ${appState.selectedGiftItem.emoji}`);
+        toggleGiftPanel(false);
+    }
+
+    function executeLargeGraphicGiftAnimationOverlay(emoji, label) {
+        const box = document.getElementById('car-animation-box');
+        const graphic = document.getElementById('car-animation-emoji');
+        const text = document.getElementById('car-animation-label');
+        
+        graphic.innerText = emoji;
+        text.innerText = `${label} Animation!`;
+        box.classList.add('show');
+        
+        setTimeout(() => box.classList.remove('show'), 4000);
+    }
+
+    function triggerScrollingBigWinMarqueeBroadcast(giftName, multiplier) {
+        const marquee = document.getElementById('bigwin-marquee');
+        const txt = document.getElementById('marquee-dynamic-text');
+        
+        txt.innerText = `🎉 BIG WIN! COINHACKER sent ${giftName} and unlocked a ${multiplier}x Pool Blast Jackpot! Total server multiplier active! 🎉`;
+        marquee.classList.add('show');
+        
+        setTimeout(() => marquee.classList.remove('show'), 7500);
+    }
+
+    /* ================= COIN TOPUP OPTIONS & SHOP flows ================= */
+    function routeToWalletDetails() {
+        document.getElementById('page-wallet-details').classList.add('active');
+    }
+    function closeWalletDetails() {
+        document.getElementById('page-wallet-details').classList.remove('active');
+    }
+    function routeToShop() {
+        document.getElementById('page-shop').classList.add('active');
+    }
+    function closeShop() {
+        document.getElementById('page-shop').classList.remove('active');
+    }
+
+    function purchaseCoinsPackage(amt) {
+        appState.userCoins += amt;
+        updateDOMBalances();
+        showToast('Purchase Successful!');
+        setTimeout(() => {
+            closeShop();
+            closeWalletDetails();
+        }, 1000);
+    }
+</script>
+
+</body>
+</html>
+
